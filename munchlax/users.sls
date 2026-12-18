@@ -35,7 +35,6 @@ munchlax|ssh|private_key:
     - defaults:
         banner: {{ banner() }}
     - contents_pillar: munchlax_ssh_private_key
-    - gpg_decrypted: True
     - require:
       - munchlax|ssh_key|directory
 

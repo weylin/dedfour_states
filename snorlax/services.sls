@@ -1,59 +1,119 @@
 {% set token = salt.pillar.get("snorlax_token", "") %}
 {% set weather_api = salt.pillar.get("openWeatherApiKey", "") %}
 {% set tmdb_api = salt.pillar.get("tmdbApiKey", "") %}
+{% set opencritic_api = salt.pillar.get("openCriticApiKey", "") %}
+{% set omdb_api = salt.pillar.get("omdbApiKey", "") %}
+{% set rawg_api = salt.pillar.get("rawgApiKey", "") %}
+
+snorlax|python|deps:
+  pkg.installed:
+    - pkgs:
+      - python3
+      - python3-pip
+      - python3-venv
+
+snorlax|venv|create:
+  virtualenv.managed:
+    - name: /home/snorlax/venv
+    - user: snorlax
+    - venv_module: venv
+    - require:
+      - pkg: snorlax|python|deps
+      - user: snorlax|user
+
+snorlax|pip|requirements:
+  pip.installed:
+    - requirements: /home/snorlax/bot/requirements.txt
+    - bin_env: /home/snorlax/venv
+    - user: snorlax
+    - onlyif: test -f /home/snorlax/bot/requirements.txt
+    - require:
+      - virtualenv: snorlax|venv|create
+
+snorlax|bot|env:
+  file.managed:
+    - name: /home/snorlax/bot.env
+    - user: snorlax
+    - group: snorlax
+    - mode: '0600'
+    - show_changes: False
+    - contents: |
+        discordApiKey={{ token }}
+        openWeatherApiKey={{ weather_api }}
+        tmdbApiKey={{ tmdb_api }}
+        openCriticApiKey={{ opencritic_api }}
+        omdbApiKey={{ omdb_api }}
+        rawgApiKey={{ rawg_api }}
+    - require:
+      - user: snorlax|user
+
+snorlax|bot|sudoers:
+  file.managed:
+    - name: /etc/sudoers.d/snorlax-restart
+    - user: root
+    - group: root
+    - mode: '0440'
+    - check_cmd: /usr/sbin/visudo -cf
+    - contents: |
+        snorlax ALL=(root) NOPASSWD: /usr/bin/systemctl restart snorlax
+    - require:
+      - user: snorlax|user
 
 snorlax|bot|service:
   file.managed:
     - name: /etc/systemd/system/snorlax.service
     - contents: |
         [Unit]
-        Description=CloudBot (Snorlax) Python Script
+        Description=Snorlax Discord bot
+        After=network-online.target
+        Wants=network-online.target
 
         [Service]
         User=snorlax
         WorkingDirectory=/home/snorlax/bot
-        ExecStart=/usr/bin/python3 /home/snorlax/bot/main.py
-        Environment="discordApiKey={{ token }}"
-        Environment="openWeatherApiKey={{ weather_api }}"
-        Environment="tmdbApiKey={{ tmdb_api }}"
-        Restart=always
+        EnvironmentFile=/home/snorlax/bot.env
+        ExecStart=/home/snorlax/venv/bin/python main.py
+        Restart=on-failure
+        RestartSec=10
 
         [Install]
         WantedBy=multi-user.target
+
+snorlax|bot|service_watcher_running:
+  service.dead:
+    - name: snorlax-restart.path
+    - enable: False
+    - onlyif: test -f /etc/systemd/system/snorlax-restart.path
+
+snorlax|bot|service_watcher:
+  file.absent:
+    - name: /etc/systemd/system/snorlax-restart.path
+    - require:
+      - service: snorlax|bot|service_watcher_running
+
+snorlax|bot|service_restarter:
+  file.absent:
+    - name: /etc/systemd/system/snorlax-restart.service
+    - require:
+      - service: snorlax|bot|service_watcher_running
+
+snorlax|systemd|reload:
+  cmd.run:
+    - name: systemctl daemon-reload
+    - onchanges:
+      - file: snorlax|bot|service
+      - file: snorlax|bot|service_watcher
+      - file: snorlax|bot|service_restarter
 
 snorlax|bot|service_running:
   service.running:
     - name: snorlax
     - enable: True
     - require:
+      - virtualenv: snorlax|venv|create
+      - pip: snorlax|pip|requirements
+      - file: snorlax|bot|sudoers
+      - cmd: snorlax|systemd|reload
+    - watch:
       - file: snorlax|bot|service
-
-snorlax|bot|service_restarter:
-  file.managed:
-    - name: /etc/systemd/system/snorlax-restart.service
-    - contents: |
-        [Unit]
-        Description=Munchlax auto-restart service.
-        After=network.target
-        [Service]
-        Type=oneshot
-        ExecStart=/usr/bin/systemctl restart snorlax.service
-        [Install]
-        WantedBy=multi-user.target
-
-snorlax|bot|service_watcher:
-  file.managed:
-    - name: /etc/systemd/system/snorlax-restart.path
-    - contents: |
-        [Path]
-        PathModified=/home/snorlax/bot/cogs/
-        PathModified=/home/snorlax/bot/main.py
-
-        [Install]
-        WantedBy=multi-user.target
-snorlax|bot|service_watcher_running:
-  service.running:
-    - name: snorlax-restart.path
-    - enable: True
-    - require:
-      - file: snorlax|bot|service_watcher
+      - file: snorlax|bot|env

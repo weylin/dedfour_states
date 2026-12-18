@@ -35,7 +35,6 @@ snorlax|ssh|private_key:
     - defaults:
         banner: {{ banner() }}
     - contents_pillar: snorlax_ssh_private_key
-    - gpg_decrypted: True
     - require:
       - snorlax|ssh_key|directory
 

@@ -12,7 +12,7 @@ base:
 
   'bots*':
     - littlelight
-    - munchlax
+    - snorlax
     - bridge
 
   'grain@roles:docker':

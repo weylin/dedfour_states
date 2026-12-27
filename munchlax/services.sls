@@ -4,6 +4,7 @@
 {% set opencritic_api = salt.pillar.get("openCriticApiKey", "") %}
 {% set omdb_api = salt.pillar.get("omdbApiKey", "") %}
 {% set rawg_api = salt.pillar.get("rawgApiKey", "") %}
+{% set mdblist_api = salt.pillar.get("mdblistApiKey", "") %}
 
 munchlax|python|deps:
   pkg.installed:
@@ -44,6 +45,7 @@ munchlax|bot|env:
         openCriticApiKey={{ opencritic_api }}
         omdbApiKey={{ omdb_api }}
         rawgApiKey={{ rawg_api }}
+        mdblistApiKey={{ mdblist_api }}
     - require:
       - user: munchlax|user
 

@@ -50,3 +50,23 @@ master|manage_{{ filename }}:
     - mode: 744
   {% endif %}
 {% endfor %}
+
+master|systemd|override:
+  file.managed:
+    - name: /etc/systemd/system/salt-master.service.d/override.conf
+    - user: root
+    - group: root
+    - mode: '0644'
+    - makedirs: True
+    - contents: |
+        [Service]
+        Environment="HOME=/opt/saltstack/salt"
+    - require:
+      - pkg: master|pkg
+
+master|systemd|reload:
+  cmd.run:
+    - name: systemctl daemon-reload
+    - onlyif: test -d /run/systemd/system
+    - onchanges:
+      - file: master|systemd|override

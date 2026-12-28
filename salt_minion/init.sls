@@ -34,3 +34,16 @@ minion|manage_{{ filename }}:
     - mode: 744
   {% endif %}
 {% endfor %}
+
+{% if 'docker' not in grains.get('roles', []) and 'vagrant' not in grains.get('roles', []) %}
+minion|schedule|highstate:
+  schedule.present:
+    - name: highstate
+    - function: state.highstate
+    - minutes: 30
+    - splay: 300
+    - maxrunning: 1
+    - return_job: True
+    - require:
+      - service: minion|service
+{% endif %}

@@ -5,6 +5,7 @@
 {% set omdb_api = salt.pillar.get("omdbApiKey", "") %}
 {% set rawg_api = salt.pillar.get("rawgApiKey", "") %}
 {% set mdblist_api = salt.pillar.get("mdblistApiKey", "") %}
+{% set serp_api = salt.pillar.get("serpApiKey", "") %}
 
 munchlax|python|deps:
   pkg.installed:
@@ -46,6 +47,7 @@ munchlax|bot|env:
         omdbApiKey={{ omdb_api }}
         rawgApiKey={{ rawg_api }}
         mdblistApiKey={{ mdblist_api }}
+        serpApiKey={{ serp_api }}
     - require:
       - user: munchlax|user
 
